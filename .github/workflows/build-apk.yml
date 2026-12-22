@@ -1,0 +1,33 @@
+name: Build APK
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -o awaazswap.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
+      - run: gradle :app:assembleDebug --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AwaazSwap-Studio-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish APK to Releases
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "build-${{ github.run_number }}" app/build/outputs/apk/debug/app-debug.apk --target "${{ github.sha }}" --title "Build ${{ github.run_number }}" --notes "Debug build"
+      - run: gradle :app:testDebugUnitTest --console=plain
+      - run: gradle :app:lintDebug --console=plain
